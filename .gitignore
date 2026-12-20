@@ -1,3 +1,15 @@
+# --- PlatformIO / VS Code (this project) ---
+# PlatformIO build output and downloaded libraries
+.pio/
+
+# VS Code: keep shared recommendations, ignore machine-specific files
+.vscode/*
+!.vscode/extensions.json
+
+# macOS
+.DS_Store
+
+# --- GitHub C++ template ---
 # Prerequisites
 *.d
 
