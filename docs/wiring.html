@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Balancer wiring</title>
+<meta name="claude:search" content="Wiring diagram for a two-wheel balancing robot built from a Raspberry Pi Pico 2, two SimpleFOC Mini motor drivers, two MT6835 magnetic encoders, an MPU6050 IMU and an iBUS RC receiver. Shows every connection with both GPIO numbers and physical pin numbers, a power distribution diagram, and a full 40-pin table. A pinout, hookup guide or schematic for point-to-point module wiring.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#14161a,#e6eaeb);--mute:light-dark(#5c6670,#93a1a6);--rule:light-dark(#d9dee2,#26343a);--board:light-dark(#0b5d63,#0f6f76);--pad:light-dark(#f2f4f5,#16232a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-size:.92em}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 64px}
+h1,h2{font-family:"Libre Caslon Text",Georgia,serif;font-weight:400;line-height:1.1;margin:0 0 12px}
+h1{font-size:clamp(32px,4.5vw,48px)}h2{font-size:28px;margin-top:48px}
+p{max-width:70ch}.lede{color:var(--mute);margin-top:0}
+figure{margin:16px 0}figcaption{color:var(--mute);font-size:14px;margin-top:8px;max-width:80ch}
+svg{display:block;width:100%;height:auto;min-width:880px}
+svg text{font-family:Inter,system-ui,sans-serif;fill:currentColor}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px 32px;margin-top:8px}
+.notes div{border-top:2px solid var(--rule);padding-top:8px}.notes b{display:block}
+.warn{border-top-color:#c92a2a!important}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:600}td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:baseline}
+.dim{color:var(--mute)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<main>
+<h1>Balancer wiring: Pico 2, two Minis, encoders, IMU, iBUS</h1>
+<p class="lede">Every connection to the Pico 2, with its physical pin number (1 to 40) and its GPIO number. USB is at the top; pin 1 is top left when the board is face up.</p>
+
+<figure>
+<div class="scroll"><svg id="pico" viewBox="0 0 1100 860" role="img" aria-label="Pico 2 pinout with wires from each pin to the module it connects to"></svg></div>
+<figcaption>Each coloured wire runs from a Pico pin to the module named in the box. Inside the board outline: physical pin number, then GPIO name. Grey pins are unused.</figcaption>
+</figure>
+
+<div class="notes">
+<div><b>Shared strip: 3.3 V, GND and SPI</b>Pin 36 (3V3 OUT) feeds a strip of soldered header pins: both encoders' VCC, the MPU6050's VCC and the pots' top ends. MISO, SCK and MOSI fan out to both encoders the same way. Each encoder gets its own chip select (pin 22 for A, pin 29 for B).</div>
+<div><b>Mini 3.3 V pin: leave it unconnected</b>It's the output of the DRV8313's own small regulator, not an input. The Minis' logic runs from their 12 V supply. Only IN1/2/3, EN and GND go between the Pico and each Mini. Wire by the labels on the board: v1.0, v1.1 and v2 headers have different pin orders.</div>
+<div><b>MPU6050 at 3.3 V</b>Powering it from 3.3 V keeps its built-in I²C pull-ups at a level that's safe for the Pico. Mount it on the axle line, midway between the wheels, rigidly.</div>
+<div class="warn"><b>Encoder board: VCC at 3.3 V only</b>Leave HVPP unconnected (it's for permanently programming the chip). The A/B/Z, U/V/W and PWM outputs aren't needed.</div>
+</div>
+
+<h2>Power</h2>
+<figure>
+<div class="scroll"><svg viewBox="0 0 1100 420" role="img" aria-label="Power distribution: battery through switch and 5 amp fuse to both Minis, the buck converter and the battery divider; buck 5 volts to Pico VSYS and the receiver">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker></defs>
+<g fill="none" stroke="currentColor" stroke-width="1.5">
+<rect x="20" y="150" width="170" height="90" rx="6"/>
+<rect x="240" y="165" width="90" height="60" rx="6"/>
+<rect x="370" y="165" width="90" height="60" rx="6"/>
+<rect x="620" y="20" width="230" height="64" rx="6"/>
+<rect x="620" y="104" width="230" height="64" rx="6"/>
+<rect x="620" y="212" width="230" height="64" rx="6"/>
+<rect x="620" y="320" width="230" height="64" rx="6"/>
+<rect x="900" y="180" width="180" height="56" rx="6"/>
+<rect x="900" y="262" width="180" height="56" rx="6"/>
+</g>
+<g stroke="#e03131" stroke-width="3" fill="none">
+<path d="M190 195H240M330 195H370M460 195H540"/>
+<path d="M540 52V352M540 52H620M540 136H620M540 244H620M540 352H620"/>
+</g>
+<g stroke="#f76707" stroke-width="2.5" fill="none" marker-end="url(#ar)">
+<path d="M850 236H875V208H898"/><path d="M850 252H875V290H898"/>
+</g>
+<g text-anchor="middle" font-size="15">
+<text x="105" y="183" font-weight="600">3S 18650 pack</text><text x="105" y="204">with BMS</text><text x="105" y="225" class="dim">9 to 12.6 V</text>
+<text x="285" y="192" font-weight="600">Switch</text><text x="285" y="212">main</text>
+<text x="415" y="192" font-weight="600">Fuse</text><text x="415" y="212">5 A</text>
+<text x="735" y="48" font-weight="600">Mini A: VM (12 V)</text><text x="735" y="69">and GND to battery</text>
+<text x="735" y="132" font-weight="600">Mini B: VM (12 V)</text><text x="735" y="153">and GND to battery</text>
+<text x="735" y="240" font-weight="600">Buck converter</text><text x="735" y="261">12 V in, 5 V out</text>
+<text x="735" y="348" font-weight="600">Battery divider</text><text x="735" y="369">47k / 10k → pin 31 (GP26)</text>
+<text x="990" y="204" font-weight="600">Pico VSYS, pin 39</text><text x="990" y="224">GND to pin 38</text>
+<text x="990" y="286" font-weight="600">iBUS receiver</text><text x="990" y="306">5 V and GND</text>
+</g>
+<g font-size="13">
+<text x="200" y="185">12 V</text><text x="240" y="262">12 V side: 20 to 22 AWG wire</text>
+</g>
+</svg></div>
+<figcaption>Battery, switch and fuse feed both Minis, the buck converter and the voltage divider. The buck's 5 V powers the Pico (VSYS) and the receiver. USB can stay plugged in on the bench: the Pico's diode between USB power and VSYS stops either supply feeding the other.</figcaption>
+</figure>
+
+<div class="notes">
+<div><b>Battery divider</b>Battery + (after the fuse) → 47k → pin 31 (GP26) → 10k → pin 33 (AGND), with 100 nF from GP26 to AGND. A full pack (12.6 V) reads 2.21 V. In code: <code>vbat = raw * 3.3 / 4095 * 5.7</code>.</div>
+<div><b>Low-battery limits</b>Warn at 10.2 V (3.4 V per cell). Slow down and disarm at 9.6 V (3.2 V per cell), well before the BMS cuts the power and the robot drops.</div>
+<div><b>Grounds</b>Each Mini's power ground returns to the battery on the thick wire. Signal grounds use the Pico's own GND pins (3, 8, 13, 18, 23, 28, 38); there are enough that only the encoders share one, via the strip.</div>
+<div><b>iBUS signal level</b>The receiver runs on 5 V; its iBUS output is usually 3.3 V logic. Measure it once. If it reaches 5 V, add a 1k/2k divider before pin 27 (GP21).</div>
+</div>
+
+<h2>Debug probe</h2>
+<p><b>D port</b> (SWD) → the Pico's 3-pin debug header at the end opposite USB: SWCLK, GND, SWDIO. <b>U port</b> (UART) → pin 1 (GP0, Pico TX) to the probe's RX, pin 2 (GP1, Pico RX) to the probe's TX, pin 3 GND. That gives a serial console on the bench even with USB unplugged.</p>
+
+<h2>All 40 pins</h2>
+<table class="stack" id="pins"><thead><tr><th>Pin</th><th>GPIO / name</th><th>Function</th><th>Connects to</th></tr></thead><tbody></tbody></table>
+</main>
+
+<script>
+{
+const G={
+ probe:['#868e96','Debug Probe UART','U port'],
+ motA:['#e8590c','SimpleFOC Mini A','left wheel'],
+ motB:['#c2255c','SimpleFOC Mini B','right wheel'],
+ fault:['#868e96','Mini nFT (optional)','fault flags, input pull-up'],
+ imu:['#1971c2','MPU6050','I2C1, 400 kHz'],
+ power:['#e03131','Buck converter','5 V out'],
+ rail3:['#f08c00','3.3 V strip','encoders, MPU'],
+ analog:['#2b8a3e','Battery divider + pots','pots optional'],
+ encB:['#0b7285','Encoder B','CS'],
+ rc:['#5f3dc4','iBUS receiver','servo iBUS out'],
+ enc:['#0b7285','Encoders A and B','SPI0 bus, 1 to 4 MHz']
+};
+// [physical pin, name, function, group, connects-to detail]
+const L=[
+ [1,'GP0','UART0 TX','probe','probe RX'],[2,'GP1','UART0 RX','probe','probe TX'],[3,'GND','GND','probe','probe GND'],
+ [4,'GP2','IN1','motA','Mini A IN1'],[5,'GP3','IN2','motA','Mini A IN2'],[6,'GP4','IN3','motA','Mini A IN3'],[7,'GP5','EN','motA','Mini A EN'],[8,'GND','GND','motA','Mini A GND'],
+ [9,'GP6','IN1','motB','Mini B IN1'],[10,'GP7','IN2','motB','Mini B IN2'],[11,'GP8','IN3','motB','Mini B IN3'],[12,'GP9','EN','motB','Mini B EN'],[13,'GND','GND','motB','Mini B GND'],
+ [14,'GP10','nFT A','fault','Mini A nFT (optional)'],[15,'GP11','nFT B','fault','Mini B nFT (optional)'],[16,'GP12','spare','',''],[17,'GP13','spare','',''],
+ [18,'GND','GND','imu','MPU6050 GND'],[19,'GP14','SDA','imu','MPU6050 SDA'],[20,'GP15','SCL','imu','MPU6050 SCL']
+];
+const R=[
+ [40,'VBUS','USB 5 V','',''],[39,'VSYS','5 V in','power','buck 5 V out'],[38,'GND','GND','power','buck GND'],[37,'3V3_EN','','',''],[36,'3V3 OUT','3.3 V','rail3','strip: encoders, MPU, pots'],
+ [35,'ADC_VREF','','',''],[34,'GP28','pot 2','analog','pot wiper (optional)'],[33,'AGND','AGND','analog','divider and pot bottoms'],[32,'GP27','pot 1','analog','pot wiper (optional)'],[31,'GP26','battery','analog','divider midpoint'],
+ [30,'RUN','','',''],[29,'GP22','CS B','encB','encoder B CS'],[28,'GND','GND','rc','receiver GND'],[27,'GP21','iBUS RX','rc','receiver iBUS signal'],[26,'GP20','UART1 TX','','spare (iBUS telemetry later)'],
+ [25,'GP19','MOSI','enc','both encoders MOSI'],[24,'GP18','SCK','enc','both encoders CLK'],[23,'GND','GND','enc','both encoders G (via strip)'],[22,'GP17','CS A','enc','encoder A CS'],[21,'GP16','MISO','enc','both encoders MISO']
+];
+const y=i=>110+i*34, esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let s=`<rect x="440" y="70" width="220" height="730" rx="10" fill="var(--board)"/>
+<rect x="518" y="50" width="64" height="26" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="550" y="44" text-anchor="middle" font-size="13" class="dim">USB</text>
+<text x="550" y="440" text-anchor="middle" font-size="22" font-weight="600" fill="#fff" style="fill:#fff" transform="rotate(-90 550 440)">Raspberry Pi Pico 2</text>
+<path d="M530 800v22M550 800v22M570 800v22" stroke="currentColor" stroke-width="3"/>
+<text x="550" y="842" text-anchor="middle" font-size="13">SWD: SWCLK · GND · SWDIO → Debug Probe D</text>`;
+const side=(rows,left)=>{
+ const pad=left?456:644, edge=left?260:840, bx=left?40:850;
+ const groups={};
+ rows.forEach(([p,n,f,g],i)=>{
+  const Y=y(i), c=g?G[g][0]:'#adb5bd';
+  if(g){(groups[g]??=[]).push(i);
+   s+=`<line x1="${pad}" y1="${Y}" x2="${edge}" y2="${Y}" stroke="${c}" stroke-width="2.5"/>`;
+   s+=`<text x="${left?edge+8:edge-8}" y="${Y-5}" font-size="13" text-anchor="${left?'start':'end'}">${esc(f)}</text>`;}
+  s+=`<circle cx="${pad}" cy="${Y}" r="7" fill="var(--pad)" stroke="${c}" stroke-width="2"/>`;
+  s+=`<text x="${left?pad+14:pad-14}" y="${Y+5}" font-size="14" text-anchor="${left?'start':'end'}" style="fill:#fff"><tspan font-weight="600">${p}</tspan>  ${esc(n)}</text>`;
+ });
+ for(const g in groups){const a=groups[g],t=y(a[0])-15,b=y(a[a.length-1])+15,[c,name,sub]=G[g];
+  s+=`<rect x="${bx}" y="${t}" width="210" height="${b-t}" rx="6" fill="none" stroke="${c}" stroke-width="2"/>`;
+  const my=(t+b)/2;
+  s+=a.length>1?`<text x="${bx+12}" y="${my-2}" font-size="14" font-weight="600">${esc(name)}</text><text x="${bx+12}" y="${my+16}" font-size="12" style="fill:var(--mute)">${esc(sub)}</text>`
+   :`<text x="${bx+12}" y="${my+5}" font-size="14"><tspan font-weight="600">${esc(name)}</tspan><tspan style="fill:var(--mute)" font-size="12"> · ${esc(sub)}</tspan></text>`;}
+};
+side(L,true);side(R,false);
+document.getElementById('pico').innerHTML=s;
+document.querySelector('#pins tbody').innerHTML=[...L,...R].sort((a,b)=>a[0]-b[0]).map(([p,n,f,g,to])=>
+ `<tr><td class="n">${p}</td><td>${esc(n)}</td><td>${g?`<span class="sw" style="background:${G[g][0]}"></span>`:''}${esc(f||'')}</td><td${to?'':' class="dim"'}>${esc(to||'unused')}</td></tr>`).join('');
+}
+</script>
+</body>
+</html>
