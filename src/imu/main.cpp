@@ -7,6 +7,7 @@
 //   z  re-calibrate the gyro (keep the IMU still)
 //   r  toggle raw accelerometer/gyro output
 //   p  toggle the status line
+//   d  dump the raw data registers (diagnostics)
 
 #include <Arduino.h>
 #include <Wire.h>
@@ -15,6 +16,7 @@
 constexpr int IMU_SDA = 14, IMU_SCL = 15;
 constexpr uint32_t IMU_PERIOD_US = 1000;
 constexpr uint32_t PRINT_PERIOD_MS = 50;
+constexpr size_t BURST_SIZES[] = {1, 2, 3, 6, 8, 14};
 
 Mpu6050 imu(Wire1);
 PitchFilter tilt;  // axis setup: see PitchFilter in lib/Mpu6050/Mpu6050.h
@@ -34,7 +36,8 @@ bool startImu() {
     Serial.println("MPU6050: no answer on I2C1 (GP14 SDA, GP15 SCL). Check wiring and 3.3 V.");
     return false;
   }
-  Serial.printf("MPU6050: WHO_AM_I = 0x%02X\n", imu.whoAmI());
+  Serial.printf("MPU6050: WHO_AM_I 0x%02X | PWR_MGMT_1 0x%02X (want 0x01) | CONFIG 0x%02X (0x02) | GYRO 0x%02X (0x08) | ACCEL 0x%02X (0x08)\n",
+                imu.whoAmI(), imu.reg(0x6B), imu.reg(0x1A), imu.reg(0x1B), imu.reg(0x1C));
   calibrate();
   return true;
 }
@@ -77,6 +80,25 @@ void loop() {
       case 'z': if (imu_ok) calibrate(); break;
       case 'r': print_raw = !print_raw; break;
       case 'p': print_status = !print_status; break;
+      case 'b':
+        for (size_t n : BURST_SIZES) {
+          uint8_t buf[14] = {0};
+          bool ok = imu.regs(0x3B, buf, n);
+          Serial.printf("burst %2u %s:", (unsigned)n, ok ? "ok" : "FAIL");
+          for (size_t i = 0; i < n; i++) Serial.printf(" %02X", buf[i]);
+          Serial.println();
+        }
+        break;
+      case 'd':  // dump the raw data registers
+        Serial.print("raw 0x3B..0x48:");
+        for (uint8_t r = 0x3B; r <= 0x48; r++) Serial.printf(" %02X", imu.reg(r));
+        Serial.printf(" | PWR_MGMT_1 0x%02X\n", imu.reg(0x6B));
+        {
+          bool ok = imu.read();
+          Serial.printf("burst read %s: acc %.3f %.3f %.3f  gyro %.2f %.2f %.2f  temp %.1f\n", ok ? "ok" : "FAILED",
+                        imu.acc[0], imu.acc[1], imu.acc[2], imu.gyro[0], imu.gyro[1], imu.gyro[2], imu.tempC);
+        }
+        break;
     }
   }
 

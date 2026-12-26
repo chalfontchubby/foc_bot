@@ -17,7 +17,9 @@ public:
     if (!readRegs(0x75, &who_, 1)) return false;
     write(0x6B, 0x80);  // reset
     delay(100);
-    write(0x6B, 0x01);  // wake, clock from the X gyro PLL
+    write(0x6B, 0x00);  // wake (some clones ignore a combined wake + clock write)
+    delay(10);
+    write(0x6B, 0x01);  // clock from the X gyro PLL
     delay(10);
     write(0x1A, 0x02);  // DLPF: accel 94 Hz, gyro 98 Hz, 1 kHz internal rate
     write(0x19, 0x00);  // sample rate = 1 kHz / (1 + 0)
@@ -28,16 +30,21 @@ public:
 
   uint8_t whoAmI() const { return who_; }
 
+  // Read one register (0xFF if the read fails). For diagnostics.
+  uint8_t reg(uint8_t r) { uint8_t v = 0xFF; readRegs(r, &v, 1); return v; }
+  bool regs(uint8_t r, uint8_t *buf, size_t n) { return readRegs(r, buf, n); }
+
   // One burst read of accel + temp + gyro (14 bytes, about 0.4 ms at 400 kHz).
   bool read() {
     uint8_t b[14];
     if (!readRegs(0x3B, b, 14)) return false;
-    auto word = [&](int i) { return (int16_t)((b[i] << 8) | b[i + 1]); };
+    // Not "word": Arduino.h defines word() as a macro (makeWord), which silently ate the data.
+    auto be16 = [&](int i) { return (int16_t)((b[i] << 8) | b[i + 1]); };
     for (int i = 0; i < 3; i++) {
-      acc[i] = word(2 * i) / 8192.0f;
-      gyro[i] = word(8 + 2 * i) / 65.5f - bias[i];
+      acc[i] = be16(2 * i) / 8192.0f;
+      gyro[i] = be16(8 + 2 * i) / 65.5f - bias[i];
     }
-    tempC = word(6) / 340.0f + 36.53f;
+    tempC = be16(6) / 340.0f + 36.53f;
     return true;
   }
 
