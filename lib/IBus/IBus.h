@@ -24,6 +24,7 @@ public:
   static constexpr int KNOB_2 = 5;
   static constexpr int ENABLE = 6;
   static constexpr int PASSTHROUGH = 7;
+  static constexpr int MODE = 8;   // 3-position switch (transmitter channel 9): use switchPos<3>(MODE)
 
   explicit IBus(Stream &uart) : uart_(uart) {
     for (auto &c : channels_) c = 1500;
@@ -71,6 +72,16 @@ public:
 
   // Two-position switch
   bool switchOn(int ch) const { return channels_[ch] > 1500; }
+
+  // N-position switch: 0 .. N-1, nearest of N evenly spaced values across 1000..2000.
+  // A 3-position switch sends 1000 / 1500 / 2000, giving 0 / 1 / 2.
+  //   int mode = rc.switchPos<3>(IBus::ENABLE);
+  template <int N>
+  int switchPos(int ch) const {
+    static_assert(N >= 2, "a switch needs at least 2 positions");
+    const int v = constrain((int)channels_[ch], 1000, 2000) - 1000;  // 0..1000
+    return (v * (N - 1) + 500) / 1000;                               // round to nearest
+  }
 
   // True while frames are arriving. Treat false as failsafe.
   bool connected() const { return frames_ > 0 && (millis() - last_frame_ms_) < TIMEOUT_MS; }

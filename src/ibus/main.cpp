@@ -34,7 +34,8 @@ void loop() {
   Serial.printf("%s %3lu fps bad %lu | ch", rc.connected() ? "connected   " : "NOT connected",
                 (unsigned long)fps, (unsigned long)rc.badFrames());
   for (int i = 0; i < IBus::NUM_CHANNELS; i++) Serial.printf(" %4u", rc.raw(i));
-  Serial.printf(" | speed %+.2f turn %+.2f knobs %.2f %.2f enable %s\n",
+  Serial.printf(" | speed %+.2f turn %+.2f knobs %.2f %.2f enable %s | mode %d\n",
                 rc.axis(IBus::SPEED), rc.axis(IBus::TURN), rc.knob(IBus::KNOB_1),
-                rc.knob(IBus::KNOB_2), rc.switchOn(IBus::ENABLE) ? "ON" : "off");
+                rc.knob(IBus::KNOB_2), rc.switchOn(IBus::ENABLE) ? "ON" : "off",
+                rc.switchPos<3>(IBus::MODE));
 }
