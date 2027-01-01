@@ -91,12 +91,17 @@ private:
 };
 
 // Tilt about the wheel axle from one gyro axis and two accelerometer axes.
-// Axis indices: x=0, y=1, z=2. Default: axle along the IMU's Y axis, X forward, Z up.
+// Axis indices: x=0, y=1, z=2. Default: axle along the IMU's X axis, Y forward, Z up
+// (module flat, chip facing up).
+//   For an axle along Y instead: accFwd = 0, gyroAxis = 1, gyroSign = +1.
+// Why gyroSign is -1 here: turning +theta about X (right-hand rule) gives a_y = +sin(theta),
+// but accelPitch() uses -a_fwd (correct for the Y-axle case), so the gyro must be negated to match.
 // Check: tilt the board quickly. "pitch" should move the same way as "acc" at once.
 // If pitch first jumps the wrong way and then creeps back, flip gyroSign.
+// If "acc" reads about +-180 deg when level, the module is upside down: negate accUp's reading.
 struct PitchFilter {
-  int accFwd = 0, accUp = 2, gyroAxis = 1;
-  float gyroSign = 1.0f;
+  int accFwd = 1, accUp = 2, gyroAxis = 0;
+  float gyroSign = -1.0f;
   float pitchSign = 1.0f;  // flip to make "leaning forward" positive
   // Gyro weight. Time constant = dt / (1 - alpha): 0.998 at 1 kHz is ~0.5 s. Longer rides out
   // the wheels' own acceleration (which tips "acc" ~6 deg per m/s^2); shorter corrects drift faster.
@@ -104,7 +109,7 @@ struct PitchFilter {
 
   float pitch = 0, accPitch = 0, rate = 0;  // deg, deg, deg/s
 
-  // Rotating by +theta about the gyro axis gives a_fwd = -sin(theta), a_up = cos(theta).
+  // Tilt from gravity: atan2(-a_fwd, a_up).
   float accelPitch(const Mpu6050 &imu) const {
     return pitchSign * atan2f(-imu.acc[accFwd], imu.acc[accUp]) * RAD_TO_DEG;
   }

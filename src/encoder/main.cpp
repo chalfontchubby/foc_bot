@@ -5,7 +5,7 @@
 // Wiring (both encoder boards, VCC at 3.3 V only):
 //   MISO -> GP16 (pin 21)   SCK -> GP18 (pin 24)   MOSI -> GP19 (pin 25)   G -> GND
 //   CS: encoder A -> GP17 (pin 22), encoder B -> GP22 (pin 29)
-// Leave HVPP, A/B/Z, U/V/W and PWM unconnected. A missing encoder reads as all 1s or 0s.
+// Leave HVPP, A/B/Z, U/V/W and PWM unconnected. A silent encoder reads raw 2097151, status WOU.
 //
 // Status flags: W = weak magnetic field (magnet too far or off-centre),
 //               O = overspeed, U = supply undervoltage.
@@ -42,6 +42,9 @@ void setup() {
   SPI.setTX(SPI_MOSI);
   encA.init(&SPI);
   encB.init(&SPI);
+  // Weak pull-up on MISO: a chip that isn't answering then reads all 1s (raw 2097151,
+  // status WOU) instead of 0, so "silent" can't be mistaken for "angle 0".
+  gpio_pull_up(SPI_MISO);
   Serial.println("MT6835 encoders started. Turn the motors by hand.");
 }
 
