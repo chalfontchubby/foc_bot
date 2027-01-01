@@ -98,7 +98,9 @@ struct PitchFilter {
   int accFwd = 0, accUp = 2, gyroAxis = 1;
   float gyroSign = 1.0f;
   float pitchSign = 1.0f;  // flip to make "leaning forward" positive
-  float alpha = 0.99f;     // gyro weight; at 1 kHz that is a ~0.1 s time constant
+  // Gyro weight. Time constant = dt / (1 - alpha): 0.998 at 1 kHz is ~0.5 s. Longer rides out
+  // the wheels' own acceleration (which tips "acc" ~6 deg per m/s^2); shorter corrects drift faster.
+  float alpha = 0.998f;
 
   float pitch = 0, accPitch = 0, rate = 0;  // deg, deg, deg/s
 
